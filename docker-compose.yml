@@ -1,0 +1,59 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: weather_energy_db
+    environment:
+      POSTGRES_DB: weather_energy_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - pipeline_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # pgAdmin for database management (optional)
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5050:80"
+    depends_on:
+      - postgres
+    networks:
+      - pipeline_network
+
+  # Pipeline application (optional - for running in container)
+  pipeline:
+    build: .
+    container_name: weather_energy_pipeline
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/weather_energy_db
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+    networks:
+      - pipeline_network
+    command: ["/bin/bash", "-c", "python src/run_pipeline.py"]
+
+volumes:
+  postgres_data:
+
+networks:
+  pipeline_network:
+    driver: bridge
